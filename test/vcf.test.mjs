@@ -8,6 +8,7 @@ import { analyzePosition, engineBrief } from '../lib/engine.js';
 import { vcfSearchFlat, findVcfDisruptFlat } from '../lib/vcf.js';
 import { createGames } from '../lib/games.js';
 import { createServerController } from '../lib/server.js';
+import { createTools } from '../lib/tools.js';
 
 const N = 15;
 function makeBoard(black = [], white = []) {
@@ -143,6 +144,67 @@ function ok(name, cond, extra = '') {
     ok('tool: 关闭后 view 提示端口未开', (games.toolGame({ action: 'view' })).includes('端口未开'));
     const bad = games.toolGame({ action: 'nope' });
     ok('tool: 未知 action 列出 open/close', bad.includes('open') && bad.includes('close'));
+  } finally {
+    ctl.close('test');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// 5) 悔棋回归：同意悔棋回退到上一个玩家回合（撤回 AI 应手 + 玩家最后一手，共 2 步），本地棋盘同步重建
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-games-test-'));
+  const games = createGames({ ctx: {}, config: { dataDir: tmp, port: 7801 } });
+  try {
+    games.newGame('player', { from: 'tool' });
+    let r = games.playerMove(7, 7);
+    ok('undo: 玩家落子写入本地棋盘', r.ok === true && games.state.game.board[7][7] === 'X');
+    r = games.aiMove(8, 8);
+    ok('undo: AI 落子成功', r.ok === true && games.state.game.board[8][8] === 'O');
+    games.playerMove(6, 6);
+    games.aiMove(5, 5);
+    ok('undo: 悔棋前轮到玩家且可悔棋', games.state.game.turn === 'player' && games.pageState().game.canUndo === true);
+
+    const req = games.requestUndo();
+    ok('undo: 玩家请求悔棋', req.ok === true && games.state.game.undoRequest != null);
+    const before = games.state.game.moves.length;
+    const t0 = Date.now();
+    const decided = games.toolUndo({ accept: true });
+    ok('undo: 同意悔棋立即完成（不死循环）', Date.now() - t0 < 1000 && decided.includes('已同意悔棋'), decided);
+    const g = games.state.game;
+    ok('undo: 回退到上一个玩家回合（-2 步）', g.moves.length === before - 2 && g.turn === 'player' && g.undoRequest === null);
+    ok('undo: 本地棋盘同步重建', g.board[5][5] === '.' && g.board[6][6] === '.' && g.board[7][7] === 'X' && g.board[8][8] === 'O' && g.lastMove.x === 8 && g.lastMove.y === 8, g.lastMove && JSON.stringify(g.lastMove));
+    const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'state.json'), 'utf8'));
+    ok('undo: 悔棋结果已落盘且棋盘与棋谱一致', saved.rev === games.state.rev && saved.game.moves.length === 2 && saved.game.board[7][7] === 'X' && saved.game.board[6][6] === '.');
+
+    const tool = createTools(games)[0];
+    ok('wait: 默认超时 3 分钟（工具描述 180000）', String(tool.parameters.properties.timeout_ms.description).includes('180000'));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// 6) 玩家离场提示：页面轮询断开 → wait 立即收到「玩家现在不在」；页面恢复轮询 → 「玩家回来了」
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-games-test-'));
+  const port = 7812;
+  const games = createGames({ ctx: {}, config: { dataDir: tmp, port, awayMs: 400 } });
+  const ctl = createServerController(games, { port, host: '127.0.0.1', idleMs: 60000, log: () => {} });
+  games.attachServer(ctl);
+  const local = `http://127.0.0.1:${port}/`;
+  try {
+    const opened = await ctl.open();
+    ok('away: 端口打开', opened.ok === true, JSON.stringify(opened));
+    games.newGame('player', { from: 'tool' });
+    const st = await (await fetch(local + 'api/state')).json();
+    ok('away: 页面在线时 playerOnline=true', st.playerOnline === true);
+    const waiting = games.toolGame({ action: 'wait', timeout_ms: 5000 });
+    await new Promise((r2) => setTimeout(r2, 900));
+    const text = await waiting;
+    ok('away: 页面断开后 wait 收到玩家不在', text.includes('玩家现在不在'), text);
+    const st2 = await (await fetch(local + 'api/state')).json();
+    ok('away: 页面重新连接后 playerOnline 恢复', st2.playerOnline === true);
+    const text2 = await games.toolGame({ action: 'wait', timeout_ms: 5000 });
+    ok('away: 玩家回来事件', text2.includes('玩家回来了'), text2);
   } finally {
     ctl.close('test');
     fs.rmSync(tmp, { recursive: true, force: true });

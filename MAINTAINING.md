@@ -1,7 +1,7 @@
 # dsh-gamebox 维护与发布笔记
 
 > 给维护者自己看的速查/流水账，用户文档见 [README.md](README.md)。  
-> 最后更新：2026-12-19（0.2.2 发布后）。
+> 最后更新：2026-12-19（0.2.4 发布后）。
 
 ## 关键链接
 
@@ -36,6 +36,7 @@
 | 0.2.1（同版本） | GitHub | 删除 README「已知问题」段；因为没升版本号，不会触发 npm 版本更新 |
 | 0.2.2 | npm + GitHub | 改名 `dsh-gamebox`；README 标题/安装命令同步；npm `latest` |
 | 0.2.3 | npm + GitHub | 修 `cordis.patch.yml`：`name` 改为 `dsh-gamebox`（`id` 仍 `dsh-games`），解决装完后日志报 `cannot find package 'dsh-games'` |
+| 0.2.4 | GitHub + npm（待发布） | 修悔棋同意时 `rebuildBoard` 死循环（遍历 moves 又 push → 堆 OOM → DSH host exit 134 重启）；悔棋回退到上一个玩家回合（2 步）并重建本地棋盘；`wait`/`move` 默认等待超时 300000→180000（3 分钟）；新增玩家离场提示（页面断开/浏览器关闭 → AI 收到「玩家现在不在」，重连返回「玩家回来了」）；补回归测试（50 项） |
 
 ## 发布前检查
 
@@ -114,3 +115,4 @@ npm view dsh-gamebox@0.2.2 dist.tarball --json
 - 首次发布的 `0.0.0-stage` 是 npm staged publishing 占位版本，不是真实包内容，不要删。
 - 不要向任何人索要或发送 npm 密码、Token、一次性验证码；登录只在本机终端 `npm login` 完成。
 - 游戏页面默认端口关闭，用 `game(action:"open", confirm=true)` 临时打开；15 分钟无人操作自动关闭。
+- `gomoku.js` 的 `rebuildBoard` 不能用 `placeStone` 重画棋盘：`placeStone` 会 `game.moves.push`，遍历 `game.moves` 时又 push → 无限循环 → 堆涨到 3–4GB OOM → DSH host `exited with 134`（0.2.3 同意悔棋就崩的原因）；重建棋盘用只写棋盘的 `writeStone`。
