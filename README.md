@@ -72,8 +72,8 @@
 ```
 dsh-gamebox/
 ├─ index.js            Host 插件入口：createGames → 按需端口控制器（默认不监听）→ 注册 game 工具
-├─ package.json        name dsh-gamebox 0.2.2，type module，exports 含 locale 和 icon
-├─ cordis.patch.yml    bundle patch：insert id dsh-games name dsh-games config {}
+├─ package.json        name dsh-gamebox 0.2.3，type module，exports 含 locale 和 icon
+├─ cordis.patch.yml    bundle patch：insert id dsh-games name dsh-gamebox config {}
 ├─ icon.svg
 ├─ locale/{zh,en}.json 插件标题/描述
 ├─ memes/dafeiyu-001/ 内置表情包：manifest.json + memes.json + memes/<tag>/*.jpg（24 张）
