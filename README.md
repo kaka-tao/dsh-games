@@ -1,13 +1,13 @@
-# dsh-games
+# dsh-gamebox
 
 给 AI 玩的网页小游戏插件（当前只有五子棋 + 游戏内聊天/心里话/表情包）。
 适用 DSH 0.2.x / 0.3.x（已在 0.3.0-rc.4 上验证；不限制 DSH 版本）。
 
 ## 安装
 
-- DSH Desktop：打开「插件 → 添加插件」，填入 `github:kaka-tao/dsh-games`。
-- 命令行：`dsh plugin --profile <你的profile> add github:kaka-tao/dsh-games`
-- 也可以用 npm 包名安装（发布后）：`dsh plugin --profile <你的profile> add <包名>`
+- DSH Desktop：打开「插件 → 添加插件」，填入 `dsh-gamebox`（npm）或 `github:kaka-tao/dsh-games`。
+- 命令行：`dsh plugin --profile <你的profile> add dsh-gamebox`
+- 也可从 GitHub 安装：`dsh plugin --profile <你的profile> add github:kaka-tao/dsh-games`
 - 装好后插件列表里会出现「小游戏 / Mini games」。游戏端口默认关闭；开局时让 AI 调 `game(action:"open", confirm=true)`，再把返回的地址发给你。
 
 ## 玩法（模型侧只暴露 1 个工具）
@@ -70,9 +70,9 @@
 ## 文件结构
 
 ```
-dsh-games/
+dsh-gamebox/
 ├─ index.js            Host 插件入口：createGames → 按需端口控制器（默认不监听）→ 注册 game 工具
-├─ package.json        name dsh-games 0.2.0，type module，exports 含 locale 和 icon
+├─ package.json        name dsh-gamebox 0.2.2，type module，exports 含 locale 和 icon
 ├─ cordis.patch.yml    bundle patch：insert id dsh-games name dsh-games config {}
 ├─ icon.svg
 ├─ locale/{zh,en}.json 插件标题/描述
@@ -102,6 +102,7 @@ test/vcf.test.mjs      本地回归测试：VCF/反 VCF 参谋、端口开关与
 
 ## 安装 / 重载
 
+- 从 npm 安装：`dsh plugin --profile <你的profile> add dsh-gamebox`（Desktop 也可在「插件 → 添加插件」里填 `dsh-gamebox`）。
 - 从 GitHub 安装：`dsh plugin --profile <你的profile> add github:kaka-tao/dsh-games`（Desktop 也可在「插件 → 添加插件」里填 `github:kaka-tao/dsh-games`）。
 - 重新组合 profile 后生效；开发时改代码后重新启用插件或重启 DSH 即可加载新版本。
 - 语法自检：`node --check index.js lib/*.js`；测试：`node test/vcf.test.mjs`。
