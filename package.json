@@ -1,0 +1,51 @@
+{
+  "name": "dsh-games",
+  "version": "0.2.0",
+  "description": "Play Gomoku (five-in-a-row) with your DSH AI: web board, chat, inner thoughts, memes, undo and match records.",
+  "license": "MIT",
+  "author": "kaka-tao",
+  "homepage": "https://github.com/kaka-tao/dsh-games#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaka-tao/dsh-games.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kaka-tao/dsh-games/issues"
+  },
+  "type": "module",
+  "main": "index.js",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "gomoku",
+    "game"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "scripts": {
+    "test": "node test/vcf.test.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "memes",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets",
+    "screenshots.json",
+    "test"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

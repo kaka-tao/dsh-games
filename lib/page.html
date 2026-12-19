@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>五子棋 · 和 AI 一起玩</title>
+<style>
+:root {
+  --bg: #f4f1ea; --card: #ffffff; --text: #2b2722; --muted: #8a8278; --line: #e2ddd3;
+  --accent: #3d6b8e; --bubble-player: #c9e7ff; --bubble-ai: #ffe3b8; --bubble-think: #efe9ff;
+  --toon-ink: #3b2f24; --toon-shadow: 3px 3px 0 rgba(59,47,36,.85);
+  --toon-font: "Comic Sans MS", "YouYuan", "幼圆", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --btn: #ffffff; --btn-border: #d6d0c4; --banner-bg: #fef3c7; --banner-fg: #92400e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a17; --card: #262420; --text: #ece7dd; --muted: #9a9388; --line: #3a3731;
+    --accent: #6f9fc4; --bubble-player: #1f4a73; --bubble-ai: #5a3c28; --bubble-think: #3a3455;
+    --toon-ink: #f3ead9; --toon-shadow: 3px 3px 0 rgba(0,0,0,.85);
+    --btn: #2e2c27; --btn-border: #4a463e; --banner-bg: #3a2f14; --banner-fg: #f5c26b;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%;
+}
+.app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 1040px; margin: 0 auto; padding: 10px 12px 12px; gap: 10px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px; }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: .5px; }
+.brand small { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.record { font-size: 13px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.banner { display: none; text-align: center; font-size: 12px; color: var(--banner-fg); background: var(--banner-bg); border-radius: 8px; padding: 6px 10px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; flex: 1; min-height: 0; }
+@media (max-width: 780px) {
+  main { grid-template-columns: 1fr; }
+}
+.board-panel { display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; }
+.board-wrap { width: 100%; max-width: 560px; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; border-radius: 10px; touch-action: manipulation; cursor: pointer; }
+.status { font-size: 14px; min-height: 20px; text-align: center; }
+.moves { width: 100%; max-width: 560px; max-height: 92px; overflow: auto; font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; padding: 6px 10px; line-height: 1.7; }
+.moves .mv { display: inline-block; margin-right: 10px; white-space: nowrap; }
+.moves .mv b { color: var(--text); font-weight: 600; }
+.moves .mv.now b { color: var(--accent); }
+.moves .empty { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--btn-border); background: var(--btn); color: var(--text); cursor: pointer; }
+button:active { transform: scale(.97); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chat-panel { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-height: 300px; max-height: 78vh; }
+.chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.msg { display: flex; flex-direction: column; max-width: 86%; }
+.msg.player { align-self: flex-end; align-items: flex-end; }
+.msg.ai { align-self: flex-start; align-items: flex-start; }
+.msg.system { align-self: center; align-items: center; }
+.bubble { padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; font-family: var(--toon-font); font-weight: 600; border: 2px solid var(--toon-ink); box-shadow: var(--toon-shadow); }
+.msg.player .bubble { background: var(--bubble-player); border-bottom-right-radius: 6px; }
+.msg.ai .bubble { background: var(--bubble-ai); border-bottom-left-radius: 6px; }
+.msg.ai.think .bubble { background: var(--bubble-think); color: var(--muted); font-style: italic; border: 2px dashed var(--toon-ink); }
+.msg .who { font-size: 11px; color: var(--muted); margin: 0 4px 2px; }
+.msg.system .bubble { background: transparent; color: var(--muted); font-size: 12px; padding: 2px 6px; border: 0; box-shadow: none; font-family: inherit; font-weight: 400; }
+.msg.meme .bubble { background: transparent; padding: 0; border: 0; box-shadow: none; }
+.msg.meme img { max-width: 140px; max-height: 140px; border-radius: 14px; border: 2px solid var(--toon-ink); box-shadow: var(--toon-shadow); display: block; }
+.msg.meme .cap { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+.composer input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--btn-border); background: var(--bg); color: var(--text); outline: none; }
+.composer input:focus { border-color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: rgba(30, 28, 24, .92); color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 10; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* 手机端弹出气泡：AI 从上方出现，玩家从下方出现；3 秒后渐隐 */
+.popup-layer { position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 54px) 10px calc(env(safe-area-inset-bottom) + 68px); pointer-events: none; }
+.pop-stack { display: flex; flex-direction: column; gap: 6px; max-width: 88%; }
+.pop-stack.top { align-items: flex-start; margin-right: auto; }
+.pop-stack.bottom { align-items: flex-end; margin-left: auto; }
+.pop { max-width: 100%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: var(--text); font-family: var(--toon-font); font-weight: 600; border: 2px solid var(--toon-ink); box-shadow: var(--toon-shadow); animation: pop-top .18s ease-out; }
+.pop.ai { background: var(--bubble-ai); border-bottom-left-radius: 6px; }
+.pop.player { background: var(--bubble-player); border-bottom-right-radius: 6px; animation-name: pop-bottom; }
+.pop.ai.think { background: var(--bubble-think); color: var(--muted); font-style: italic; border: 2px dashed var(--toon-ink); }
+.pop.meme { background: transparent; padding: 0; border: 0; box-shadow: none; }
+.pop.meme img { display: block; max-width: 30vw; max-height: 22dvh; border-radius: 14px; border: 2px solid var(--toon-ink); box-shadow: var(--toon-shadow); }
+.pop.out { opacity: 0; transition: opacity .45s ease, transform .45s ease; transform: translateY(-6px); }
+.pop.player.out { transform: translateY(6px); }
+@keyframes pop-top { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pop-bottom { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.overlay { position: fixed; inset: 0; background: rgba(20,18,15,.45); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.overlay[hidden] { display: none; }
+.overlay-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; width: min(560px, 100%); max-height: 80dvh; display: flex; flex-direction: column; overflow: hidden; }
+.overlay-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.overlay-actions { display: flex; gap: 8px; }
+.chat-overlay-body { overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.only-mobile { display: none; }
+.records-list { overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.record-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 13px; text-align: left; }
+.record-item small { color: var(--muted); display: block; font-size: 11px; margin-top: 2px; }
+.record-item.win { border-color: #7fb069; }
+.record-item.lose { border-color: #c96b6b; }
+.record-item.draw { border-color: #b0a36b; }
+.record-empty { color: var(--muted); font-size: 13px; padding: 12px; text-align: center; }
+.replay-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.replay-bar[hidden] { display: none; }
+.replay-bar button { padding: 5px 10px; font-size: 13px; }
+/* 手机端布局（必须放在基础样式之后才能覆盖）：隐藏棋谱与聊天记录，只留底部输入框；弹出气泡从上下出现 */
+@media (max-width: 780px) {
+  .app { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  main { display: flex; flex-direction: column; }
+  .moves { display: none; }
+  .chat-panel {
+    height: auto; min-height: 0; max-height: none;
+    background: transparent; border: 0; border-radius: 0;
+    justify-content: flex-end; margin-top: auto;
+  }
+  .chat { display: none; }
+  .composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; background: var(--bg); border-top: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 16px -8px rgba(0, 0, 0, .12); }
+  .controls { gap: 5px; }
+  .controls button { font-size: 12px; padding: 7px 8px; }
+  .popup-layer { display: flex; }
+  .only-mobile { display: inline-block; }
+  #chatOverlay { align-items: flex-end; padding: 0; }
+  #chatOverlay .overlay-card { width: 100%; max-height: 72dvh; border-radius: 16px 16px 0 0; border-bottom: 0; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">五子棋<small>和 AI 一起玩</small></div>
+    <div class="record" id="record">AI 0 : 0 我</div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <main>
+    <section class="board-panel">
+      <div class="board-wrap" id="boardWrap"><canvas id="board"></canvas></div>
+      <div class="status" id="status">加载中…</div>
+      <div class="controls">
+        <button id="btnNewPlayer" class="primary">新局 · 我先手</button>
+        <button id="btnNewAi">新局 · AI 先手</button>
+        <button id="btnUndo">悔棋</button>
+        <button id="btnHistory">对局</button>
+        <button id="btnChat" class="only-mobile">聊天</button>
+      </div>
+      <div class="replay-bar" id="replayBar" hidden>
+        <button id="btnReplayPrev">◀ 上一步</button>
+        <span id="replayInfo"></span>
+        <button id="btnReplayNext">下一步 ▶</button>
+        <button id="btnReplayExit">退出复刻</button>
+      </div>
+      <div class="moves" id="moves"><span class="empty">棋谱：还没有落子</span></div>
+    </section>
+    <section class="chat-panel">
+      <div class="chat" id="chat"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <input id="input" type="text" maxlength="2000" placeholder="说点什么…" autocomplete="off">
+        <button type="submit" class="primary">发送</button>
+      </form>
+    </section>
+  </main>
+  <div class="popup-layer" id="popups" aria-hidden="true">
+    <div class="pop-stack top" id="popTop"></div>
+    <div class="pop-stack bottom" id="popBottom"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="overlay" id="recordsOverlay" hidden>
+    <div class="overlay-card">
+      <div class="overlay-head"><b>对局记录</b><div class="overlay-actions"><button id="btnClearRecords">清空</button><button id="btnCloseRecords">关闭</button></div></div>
+      <div class="records-list" id="recordsList"></div>
+    </div>
+  </div>
+  <div class="overlay" id="chatOverlay" hidden>
+    <div class="overlay-card">
+      <div class="overlay-head"><b>聊天记录</b><div class="overlay-actions"><button id="btnClearChat">清空</button><button id="btnCloseChat">关闭</button></div></div>
+      <div class="chat-overlay-body" id="chatHistory"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var N = 15;
+  var canvas = document.getElementById('board');
+  var wrap = document.getElementById('boardWrap');
+  var ctx = canvas.getContext('2d');
+  var S = null, rev = -1, hover = null, busy = false, seen = {}, toastTimer = null;
+  var chatPrimed = false;
+  var replay = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function isMobile() {
+    return window.matchMedia ? window.matchMedia('(max-width: 780px)').matches : window.innerWidth <= 780;
+  }
+
+  // 手机端弹出气泡：玩家消息从下方，AI 消息从上方；显示 3 秒后 0.45 秒渐隐并移除。
+  function popNode(m) {
+    var from = m.from === 'player' ? 'player' : 'ai';
+    var isThink = m.kind === 'think';
+    var d = document.createElement('div');
+    if (m.kind === 'meme' && m.meme) {
+      d.className = 'pop ' + from + ' meme';
+      var img = document.createElement('img');
+      img.src = '/meme/' + String(m.meme.path || '').split('/').map(encodeURIComponent).join('/');
+      img.alt = m.meme.caption || '表情包';
+      d.appendChild(img);
+      return d;
+    }
+    d.className = 'pop ' + from + (isThink ? ' think' : '');
+    d.textContent = (isThink ? '💭 ' : '') + (m.text || '');
+    return d;
+  }
+
+  function popChat(m) {
+    if (!isMobile() || !m) return;
+    if (m.from !== 'player' && m.from !== 'ai') return;
+    if (m.kind !== 'say' && m.kind !== 'think' && m.kind !== 'meme') return;
+    var from = m.from === 'player' ? 'player' : 'ai';
+    var stack = $(from === 'player' ? 'popBottom' : 'popTop');
+    var el = popNode(m);
+    stack.appendChild(el);
+    while (stack.children.length > 4) stack.removeChild(stack.firstChild);
+    setTimeout(function () {
+      el.classList.add('out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
+    }, 3000);
+  }
+
+  function post(url, body) {
+    if (busy) return;
+    busy = true;
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        if (j && j.state) apply(j.state, true);
+        if (j && j.ok === false && j.error) toast(j.error);
+      })
+      .catch(function () { toast('网络错误'); })
+      .finally(function () { busy = false; });
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  function apply(state, force) {
+    var changed = force || !S || state.rev !== rev;
+    S = state;
+    rev = state.rev;
+    if (changed) renderAll(); else updateStatus();
+  }
+
+  function poll() {
+    fetch('/api/state', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) { apply(s, false); })
+      .catch(function () {});
+  }
+
+  function buildBoard(moves, upTo) {
+    var rows = [];
+    for (var y = 0; y < N; y++) rows.push(new Array(N).fill('.'));
+    var limit = upTo === undefined ? moves.length : upTo;
+    for (var i = 0; i < limit && i < moves.length; i++) {
+      var m = moves[i];
+      rows[m.y][m.x] = m.color === 'black' ? 'X' : 'O';
+    }
+    return rows.map(function (r) { return r.join(''); });
+  }
+
+  function board() {
+    if (replay) return buildBoard(replay.moves, replay.step);
+    return S && S.game ? S.game.board : null;
+  }
+
+  function updateStatus() {
+    var st = $('status');
+    var g = S && S.game;
+    var text = '';
+    if (!S) text = '加载中…';
+    else if (!g) text = '点下面的按钮开始新局';
+    else if (g.turn === 'over') text = g.winner === 'player' ? '你赢了！' : g.winner === 'ai' ? 'AI 赢了' : '平局';
+    else if (g.undoRequest) text = '已请求悔棋，等待 AI 决定…';
+    else if (g.turn === 'player') text = '轮到你落子（你执' + (g.playerColor === 'black' ? '黑' : '白') + '）';
+    else text = S.aiStatus === 'running' ? 'AI 思考中…' : '等待 AI 落子…';
+    if (replay) text = '复刻中：第 ' + replay.step + '/' + replay.moves.length + ' 手 · ' + replay.result;
+    st.textContent = text;
+
+    var banner = $('banner');
+    if (!S) { banner.style.display = 'none'; }
+    else if (!S.bound) { banner.style.display = 'block'; banner.textContent = 'AI 还没接入：在 DSH 会话里让 AI 调用一次 game 工具（例如 action:"new"）。'; }
+    else if (!S.online) { banner.style.display = 'block'; banner.textContent = 'AI 会话不在线：在 DSH 里打开那个会话即可。'; }
+    else { banner.style.display = 'none'; }
+
+    var undo = $('btnUndo');
+    undo.disabled = !(g && g.canUndo);
+    var rec = S.record || { ai: 0, player: 0, draw: 0 };
+    $('record').textContent = 'AI ' + rec.ai + ' : ' + rec.player + ' 我' + (rec.draw ? ' · 平 ' + rec.draw : '');
+    $('replayBar').hidden = !replay;
+    if (replay) {
+      $('replayInfo').textContent = '第 ' + replay.step + '/' + replay.moves.length + ' 手 · ' + replay.result;
+    }
+  }
+
+  function renderAll() {
+    updateStatus();
+    renderMoves();
+    draw();
+    renderChat();
+  }
+
+  function renderMoves() {
+    var box = $('moves');
+    var g = S && S.game;
+    var list = (g && g.moves) || [];
+    if (replay) list = replay.moves.slice(0, replay.step);
+    if (!list.length) {
+      box.innerHTML = '';
+      var e = document.createElement('span');
+      e.className = 'empty';
+      e.textContent = '棋谱：还没有落子';
+      box.appendChild(e);
+      return;
+    }
+    box.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      var sp = document.createElement('span');
+      sp.className = 'mv' + (i === list.length - 1 ? ' now' : '');
+      var n = document.createElement('b');
+      n.textContent = m.n + '.';
+      sp.appendChild(n);
+      sp.appendChild(document.createTextNode(' ' + (m.by === 'player' ? '我' : 'AI') + ' ' + m.label + ' '));
+      box.appendChild(sp);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderChat() {
+    var box = $('chat');
+    var list = (S && S.chat) || [];
+    if (Object.keys(seen).length) {
+      var present = 0;
+      for (var p = 0; p < list.length; p++) if (list[p] && seen[list[p].id]) present++;
+      if (!present) {
+        seen = {};
+        box.innerHTML = '';
+        box.scrollTop = 0;
+        if ($('chatHistory')) { $('chatHistory').innerHTML = ''; $('chatHistory').scrollTop = 0; }
+        chatPrimed = true;
+      }
+    }
+    var added = false;
+    var initial = !chatPrimed;
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m || !m.id || seen[m.id]) continue;
+      seen[m.id] = true;
+      box.appendChild(chatNode(m));
+      added = true;
+      if (!initial) popChat(m);
+    }
+    chatPrimed = true;
+    while (box.children.length > 200) box.removeChild(box.firstChild);
+    if (added) box.scrollTop = box.scrollHeight;
+    if ($('chatOverlay') && !$('chatOverlay').hidden) renderChatOverlay();
+  }
+
+  function renderChatOverlay() {
+    var box = $('chatHistory');
+    var list = (S && S.chat) || [];
+    box.innerHTML = '';
+    if (!list.length) {
+      var e = document.createElement('div');
+      e.className = 'record-empty';
+      e.textContent = '还没有聊天记录';
+      box.appendChild(e);
+      return;
+    }
+    for (var i = 0; i < list.length; i++) {
+      if (list[i]) box.appendChild(chatNode(list[i]));
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function chatNode(m) {
+    var d = document.createElement('div');
+    if (m.kind === 'system') {
+      d.className = 'msg system';
+      var sb = document.createElement('div');
+      sb.className = 'bubble';
+      sb.textContent = m.text || '';
+      d.appendChild(sb);
+      return d;
+    }
+    var from = m.from === 'player' ? 'player' : 'ai';
+    if (m.kind === 'meme' && m.meme) {
+      d.className = 'msg ' + from + ' meme';
+      var w = document.createElement('div');
+      w.className = 'bubble';
+      var img = document.createElement('img');
+      img.src = '/meme/' + String(m.meme.path || '').split('/').map(encodeURIComponent).join('/');
+      img.alt = m.meme.caption || '表情包';
+      img.loading = 'lazy';
+      w.appendChild(img);
+      if (m.meme.caption) {
+        var cap = document.createElement('div');
+        cap.className = 'cap';
+        cap.textContent = m.meme.caption;
+        w.appendChild(cap);
+      }
+      d.appendChild(w);
+      return d;
+    }
+    var isThink = m.kind === 'think';
+    d.className = 'msg ' + from + (isThink ? ' think' : '');
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = from === 'player' ? '我' : (isThink ? '💭 心里话' : 'AI');
+    var b = document.createElement('div');
+    b.className = 'bubble';
+    b.textContent = m.text || '';
+    d.appendChild(who);
+    d.appendChild(b);
+    return d;
+  }
+
+  function drawStone(x, y, r, black) {
+    var c = ctx;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    var g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+    if (black) { g.addColorStop(0, '#6f6f6f'); g.addColorStop(1, '#0b0b0b'); }
+    else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfcfcf'); }
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = Math.max(1, r * 0.06);
+    c.strokeStyle = black ? '#000' : 'rgba(0,0,0,.28)';
+    c.stroke();
+  }
+
+  function draw() {
+    var b = board();
+    var rect = wrap.getBoundingClientRect();
+    var size = Math.max(120, Math.min(rect.width, rect.height || rect.width, 560));
+    var dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(size * dpr)) {
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+    }
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    var c = ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, size, size);
+    var pad = size * 0.05;
+    var cell = (size - pad * 2) / (N - 1);
+    var grad = c.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#e8c184');
+    grad.addColorStop(1, '#d6a55c');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+    c.strokeStyle = 'rgba(74,52,20,.78)';
+    c.lineWidth = Math.max(1, size / 560);
+    for (var i = 0; i < N; i++) {
+      var p = pad + i * cell;
+      c.beginPath(); c.moveTo(pad, p); c.lineTo(size - pad, p); c.stroke();
+      c.beginPath(); c.moveTo(p, pad); c.lineTo(p, size - pad); c.stroke();
+    }
+    c.fillStyle = 'rgba(74,52,20,.9)';
+    var stars = [[3, 3], [11, 3], [3, 11], [11, 11], [7, 7]];
+    for (var k = 0; k < stars.length; k++) {
+      c.beginPath();
+      c.arc(pad + stars[k][0] * cell, pad + stars[k][1] * cell, Math.max(2, cell * 0.09), 0, Math.PI * 2);
+      c.fill();
+    }
+    if (b) {
+      for (var y = 0; y < N; y++) {
+        for (var x = 0; x < N; x++) {
+          var ch = b[y][x];
+          if (ch === '.') continue;
+          drawStone(pad + x * cell, pad + y * cell, cell * 0.44, ch === 'X');
+        }
+      }
+      var lm = replay ? (replay.step > 0 ? replay.moves[replay.step - 1] : null) : S.game.lastMove;
+      if (lm) {
+        c.strokeStyle = lm.color === 'black' ? '#ffdf6b' : '#2b6cb0';
+        c.lineWidth = Math.max(2, cell * 0.09);
+        c.beginPath();
+        c.arc(pad + lm.x * cell, pad + lm.y * cell, cell * 0.44, 0, Math.PI * 2);
+        c.stroke();
+      }
+      if (!replay && hover && S.game.turn === 'player' && b[hover.y][hover.x] === '.') {
+        c.globalAlpha = 0.35;
+        drawStone(pad + hover.x * cell, pad + hover.y * cell, cell * 0.44, S.game.playerColor === 'black');
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  function eventCell(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var pad = rect.width * 0.05;
+    var cell = (rect.width - pad * 2) / (N - 1);
+    var x = Math.round((ev.clientX - rect.left - pad) / cell);
+    var y = Math.round((ev.clientY - rect.top - pad) / cell);
+    if (x < 0 || x >= N || y < 0 || y >= N) return null;
+    return { x: x, y: y };
+  }
+
+  canvas.addEventListener('click', function (ev) {
+    if (!S || !S.game || replay || S.game.turn !== 'player' || busy) return;
+    var p = eventCell(ev);
+    if (!p || S.game.board[p.y][p.x] !== '.') return;
+    post('/api/move', { x: p.x, y: p.y });
+  });
+
+  canvas.addEventListener('mousemove', function (ev) {
+    if (!S || !S.game || replay || S.game.turn !== 'player') { if (hover) { hover = null; draw(); } return; }
+    var p = eventCell(ev);
+    if (!p || S.game.board[p.y][p.x] !== '.') { if (hover) { hover = null; draw(); } return; }
+    if (!hover || hover.x !== p.x || hover.y !== p.y) { hover = p; draw(); }
+  });
+  canvas.addEventListener('mouseleave', function () { if (hover) { hover = null; draw(); } });
+
+  $('btnNewPlayer').addEventListener('click', function () {
+    if (S && S.game && S.game.turn !== 'over' && !confirm('当前对局还没结束，开新局会放弃这局（不计入战绩）。继续？')) return;
+    post('/api/new', { first: 'player' });
+  });
+  $('btnNewAi').addEventListener('click', function () {
+    if (S && S.game && S.game.turn !== 'over' && !confirm('当前对局还没结束，开新局会放弃这局（不计入战绩）。继续？')) return;
+    post('/api/new', { first: 'ai' });
+  });
+  $('btnUndo').addEventListener('click', function () { post('/api/undo', {}); });
+  function renderRecordsList(list) {
+    var box = $('recordsList');
+    box.innerHTML = '';
+    list = list || [];
+    if (!list.length) {
+      var e = document.createElement('div');
+      e.className = 'record-empty';
+      e.textContent = '还没有已结束的对局';
+      box.appendChild(e);
+      return;
+    }
+    list.forEach(function (h) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'record-item ' + (h.winner === 'player' ? 'win' : h.winner === 'ai' ? 'lose' : 'draw');
+      var left = document.createElement('span');
+      left.textContent = '第 ' + h.no + ' 局 · ' + h.result + ' · ' + h.moves.length + ' 手';
+      var right = document.createElement('small');
+      right.textContent = new Date(h.at).toLocaleString('zh-CN');
+      b.appendChild(left); b.appendChild(right);
+      b.addEventListener('click', function () {
+        $('recordsOverlay').hidden = true;
+        replay = { moves: h.moves, step: h.moves.length, result: h.result };
+        renderAll();
+      });
+      box.appendChild(b);
+    });
+  }
+  $('btnHistory').addEventListener('click', function () {
+    fetch('/api/history', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        renderRecordsList((j && j.history) || []);
+        $('recordsOverlay').hidden = false;
+      })
+      .catch(function () { toast('读取记录失败'); });
+  });
+  $('btnClearRecords').addEventListener('click', function () {
+    if (!confirm('清空全部对局记录？清空后不可恢复（总战绩保留）。')) return;
+    fetch('/api/history/clear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        if (j && j.ok === false) { toast(j.error || '清空失败'); return; }
+        renderRecordsList((j && j.history) || []);
+        toast('对局记录已清空');
+      })
+      .catch(function () { toast('网络错误'); });
+  });
+  $('btnCloseRecords').addEventListener('click', function () { $('recordsOverlay').hidden = true; });
+  $('recordsOverlay').addEventListener('click', function (ev) { if (ev.target === $('recordsOverlay')) $('recordsOverlay').hidden = true; });
+  $('btnChat').addEventListener('click', function () {
+    $('chatOverlay').hidden = false;
+    renderChatOverlay();
+  });
+  $('btnCloseChat').addEventListener('click', function () { $('chatOverlay').hidden = true; });
+  $('chatOverlay').addEventListener('click', function (ev) { if (ev.target === $('chatOverlay')) $('chatOverlay').hidden = true; });
+  $('btnClearChat').addEventListener('click', function () {
+    if (!confirm('清空全部聊天记录？清空后不可恢复。')) return;
+    fetch('/api/chat/clear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        if (j && j.state) apply(j.state, true);
+        if (j && j.ok === false) toast(j.error || '清空失败');
+        else if (j && j.state) toast('聊天记录已清空');
+      })
+      .catch(function () { toast('网络错误'); });
+  });
+  $('btnReplayPrev').addEventListener('click', function () {
+    if (!replay) return;
+    replay.step = Math.max(0, replay.step - 1);
+    renderAll();
+  });
+  $('btnReplayNext').addEventListener('click', function () {
+    if (!replay) return;
+    replay.step = Math.min(replay.moves.length, replay.step + 1);
+    renderAll();
+  });
+  $('btnReplayExit').addEventListener('click', function () { replay = null; renderAll(); });
+  $('composer').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var input = $('input');
+    var v = input.value.trim();
+    if (!v) return;
+    input.value = '';
+    post('/api/chat', { text: v });
+  });
+
+  window.addEventListener('resize', draw);
+  if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(wrap);
+  poll();
+  setInterval(poll, 800);
+})();
+</script>
+</body>
+</html>
